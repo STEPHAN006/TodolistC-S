@@ -1,0 +1,1627 @@
+﻿Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+GUIDE COMPLET — TP 
+
+Application TodoList 
+
+Jetpack Compose  ·  Room Database  ·  Architecture MVVM 
+
+L2 Informatique  ·  Travail en binôme 
+
+CRUD complet : Create · Read · Update · Delete · Filtre · Statistiques 
+
+Binôme  
+
+Étudiant 1 — Nom, Prénom  
+
+Étudiant 2 — Nom, Prénom  
+
+Groupe / Section  
+
+Date de début du TP  
+
+Date de rendu final  
+
+ 
+ 
+
+Sommaire Page 
+
+Partie 0 — Présentation du projet et organisation 3 
+
+Partie 1 — Configuration de l'environnement 4 
+
+Partie 2 — Modèle de données (@Entity) 6 
+
+Partie 3 — Base de données (@Dao + @Database) 7 
+
+Partie 4 — Repository + ViewModel 9 
+
+Partie 5 — TP1 : CREATE — Ajouter une tâche 11 
+
+Partie 6 — TP2 : READ — Afficher la liste 13 
+
+Partie 7 — TP3 : UPDATE — Modifier une tâche 16 
+
+Partie 8 — TP4 : DELETE — Supprimer une tâche 18 
+
+Partie 9 — TP5 : FILTRE & STATISTIQUES 20 
+
+Partie 10 — Assemblage final & Navigation 22 
+
+Annexe A — Erreurs fréquentes et solutions 25 
+
+Annexe B — Checklist de livraison 26 
+
+Annexe C — Grille d'évaluation 27 
+
+  
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+PARTIE 0 — Présentation du projet et organisation 
+
+0.1 L'application à construire 
+Vous allez construire une application Android complète de gestion de tâches (TodoList). À la fin du TP, votre 
+application devra permettre à l'utilisateur de : 
+
+• Ajouter une nouvelle tâche avec un titre, une description optionnelle et une priorité (Haute / 
+Normale / Basse) 
+
+• Consulter la liste de toutes les tâches, triées par priorité puis par date de création 
+• Marquer une tâche comme terminée ou non terminée (case à cocher) 
+• Modifier le titre, la description et la priorité d'une tâche existante 
+• Supprimer une tâche avec confirmation (AlertDialog) 
+• Filtrer les tâches par statut : Toutes / En cours / Terminées 
+• Consulter un écran de statistiques : nombre total, terminées, en cours, taux de complétion 
+
+ 
+
+0.2 Architecture MVVM — Vue d'ensemble 
+
+Couche Fichiers créés Responsabilité 
+
+Model @Entity Tache.kt + TacheDao.kt + Données brutes, table SQLite, requêtes 
+AppDatabase.kt 
+
+Repository TacheRepository.kt Seule interface avec la BD — le reste ne 
+touche pas le DAO 
+
+ViewModel TacheViewModel.kt + Logique métier, expose StateFlow à l'UI 
+TacheViewModelFactory.kt 
+
+View EcranListe.kt, EcranAjout.kt, Composables Compose — affichage 
+EcranModification.kt, EcranStats.kt uniquement 
+
+Navigation AppNavigation.kt (dans MainActivity) NavController, routes, passage des 
+arguments 
+
+ 
+
+0.3 Organisation du binôme 
+Alternez les rôles à chaque TP (toutes les 45 min). Committez sur GitHub à chaque fonctionnalité complète. 
+
+Rôle Tâche Rotation 
+
+Pilote (Driver) Écrit le code, prend les décisions Chaque TP 
+d'implémentation 
+
+Co-pilote (Navigator) Lit ce guide, vérifie le code, repère les erreurs, Chaque TP 
+pose les questions 
+
+Ensemble Commits Git, soutenance, réponses aux Toujours 
+questions de l'enseignant 
+
+ 
+
+Les deux membres doivent comprendre TOUT le code du projet. 
+Règle d'or L'enseignant peut interroger n'importe quel membre sur n'importe quelle ligne. 
+
+Ne pas copier sans comprendre — c'est votre propre apprentissage. 
+
+  
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+PARTIE 1 — Configuration de l'environnement 
+
+1.1 Créer le projet Android Studio 
+1. Ouvrir Android Studio Ladybug (2024.2.1 ou plus récent) 
+2. File → New → New Project → Empty Activity (vérifier que Compose est coché) 
+3. Name : TodoListApp · Package : com.[votregroupe].todolist · Language : Kotlin · Min SDK : API 26 
+4. Finish → attendre la synchronisation Gradle (1–3 min) 
+5. Tester : Run ▶ → 'Hello Android!' doit s'afficher dans l'émulateur 
+
+ 
+
+1.2 Ajouter les dépendances Room 
+Ouvrir gradle/libs.versions.toml et ajouter les sections suivantes : 
+
+ 
+
+# ── Dans [versions] ───────────────────────────────────────────────────── 
+room          = "2.6.1" 
+ksp           = "2.0.21-1.0.27"   # doit correspondre à votre version Kotlin 
+lifecycleVm   = "2.8.7" 
+navigationCompose = "2.8.4" 
+ 
+# ── Dans [libraries] ──────────────────────────────────────────────────── 
+room-runtime  = { group = "androidx.room", name = "room-runtime",  version.ref = 
+"room" } 
+room-ktx      = { group = "androidx.room", name = "room-ktx",      version.ref = 
+"room" } 
+room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = 
+"room" } 
+lifecycle-vm  = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", 
+                  version.ref = "lifecycleVm" } 
+nav-compose   = { group = "androidx.navigation", name = "navigation-compose", 
+                  version.ref = "navigationCompose" } 
+ 
+# ── Dans [plugins] ────────────────────────────────────────────────────── 
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" } 
+
+ 
+Dans build.gradle.kts (niveau projet) — ajouter le plugin KSP : 
+
+ 
+
+plugins { 
+    // vos plugins existants... 
+    alias(libs.plugins.ksp) apply false 
+} 
+
+ 
+Dans build.gradle.kts (module app) : 
+
+ 
+
+plugins { 
+    // vos plugins existants... 
+    alias(libs.plugins.ksp)   // active KSP pour Room 
+} 
+ 
+dependencies { 
+    // vos dépendances existantes... 
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+    implementation(libs.room.runtime) 
+    implementation(libs.room.ktx) 
+    ksp(libs.room.compiler)          // génère le code Room à la compilation 
+    implementation(libs.lifecycle.vm) 
+    implementation(libs.nav.compose) 
+} 
+
+ 
+
+Après modification des fichiers gradle, cliquer 'Sync Now' dans le bandeau jaune. 
+Sync Gradle Si erreur KSP : File → Project Structure → Kotlin → vérifier que la version 
+
+Kotlin correspond exactement au préfixe de la version ksp (ex. 2.0.21). 
+
+ 
+
+1.3 Structure de fichiers du projet 
+
+app/src/main/java/com/votregroupe/todolist/ 
+│ 
+├── data/ 
+│   ├── model/ 
+│   │   └── Tache.kt               ← @Entity — la tâche 
+│   ├── local/ 
+│   │   ├── TacheDao.kt            ← @Dao — toutes les requêtes SQL 
+│   │   └── AppDatabase.kt         ← @Database — Singleton Room 
+│   └── repository/ 
+│       └── TacheRepository.kt     ← couche d'abstraction 
+│ 
+├── ui/ 
+│   ├── screens/ 
+│   │   ├── EcranListe.kt          ← READ + filtres 
+│   │   ├── EcranAjout.kt          ← CREATE 
+│   │   ├── EcranModification.kt   ← UPDATE 
+│   │   └── EcranStats.kt          ← statistiques 
+│   ├── components/ 
+│   │   ├── CarteTache.kt          ← carte réutilisable 
+│   │   └── BoiteDialogueSuppression.kt 
+│   └── theme/                     ← généré par Android Studio 
+│ 
+├── viewmodel/ 
+│   ├── TacheViewModel.kt 
+│   └── TacheViewModelFactory.kt 
+│ 
+└── MainActivity.kt                ← NavHost + injection du ViewModel 
+
+  
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+PARTIE 2 — Modèle de données (@Entity) 
+
+2.1 Comprendre @Entity 
+Une @Entity est une data class Kotlin annotée qui représente une table dans la base SQLite. Chaque 
+propriété de la classe devient une colonne. Room génère automatiquement le SQL CREATE TABLE 
+correspondant. 
+
+ 
+
+2.2 Créer data/model/Tache.kt 
+
+package com.votregroupe.todolist.data.model 
+ 
+import androidx.room.Entity 
+import androidx.room.PrimaryKey 
+ 
+// Priorité d'une tâche — enum Kotlin → stocké comme String en BD 
+enum class Priorite { HAUTE, NORMALE, BASSE } 
+ 
+@Entity(tableName = "taches") 
+data class Tache( 
+ 
+    // @PrimaryKey(autoGenerate = true) : Room génère un id unique automatiquement 
+    // id = 0 par défaut → Room l'incrémente au moment de l'insertion 
+    @PrimaryKey(autoGenerate = true) 
+    val id: Int = 0, 
+ 
+    val titre: String, 
+ 
+    // Description optionnelle — peut être null 
+    val description: String? = null, 
+ 
+    // Priorité stockée sous forme de String ("HAUTE", "NORMALE", "BASSE") 
+    val priorite: Priorite = Priorite.NORMALE, 
+ 
+    // false = en cours, true = terminée 
+    val estTerminee: Boolean = false, 
+ 
+    // Timestamp de création en millisecondes (pour le tri) 
+    val dateCreation: Long = System.currentTimeMillis() 
+) 
+
+ 
+
+2.3 Ce que Room fait automatiquement 
+
+Propriété Kotlin Colonne SQLite Type SQL Remarque 
+
+id: Int = 0 id INTEGER AUTOINCREMENT — Room gère 
+
+titre: String titre TEXT Obligatoire, ne peut pas être null 
+
+description: String? description TEXT NULL autorisé (le ? signifie 
+nullable) 
+
+priorite: Priorite priorite TEXT Enum → nom de la valeur 
+(HAUTE…) 
+
+estTerminee: Boolean estTerminee INTEGER 0 = false, 1 = true 
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+dateCreation: Long dateCreation INTEGER Millisecondes depuis epoch 
+
+ 
+
+Pourquoi utiliser Long pour la date plutôt que String ? 
+Question de 
+
+Réponse : Long permet de comparer et trier les dates numériquement. 
+compréhension 
+
+System.currentTimeMillis() retourne le nombre de ms depuis le 1er janvier 1970. 
+
+  
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+PARTIE 3 — Base de données (@Dao + @Database) 
+
+3.1 Créer data/local/TacheDao.kt 
+Le DAO (Data Access Object) est une interface Kotlin qui déclare les opérations sur la base. Room génère 
+l'implémentation à la compilation — vous n'écrivez jamais le SQL d'implémentation vous-même. 
+
+ 
+
+package com.votregroupe.todolist.data.local 
+ 
+import androidx.room.* 
+import com.votregroupe.todolist.data.model.Tache 
+import kotlinx.coroutines.flow.Flow 
+ 
+@Dao 
+interface TacheDao { 
+ 
+    // ─── CREATE ────────────────────────────────────────────────────────── 
+    // suspend = fonction asynchrone (doit s'exécuter dans une coroutine) 
+    // REPLACE = si id déjà existant, remplace la ligne (utile pour @Update aussi) 
+    @Insert(onConflict = OnConflictStrategy.REPLACE) 
+    suspend fun inserer(tache: Tache) 
+ 
+    // ─── READ ───────────────────────────────────────────────────────────── 
+    // Flow<List<T>> : résultat réactif — Room notifie automatiquement 
+    // l'observateur quand la table change. PAS de suspend ici. 
+    @Query("SELECT * FROM taches ORDER BY priorite ASC, dateCreation DESC") 
+    fun getToutesTaches(): Flow<List<Tache>> 
+ 
+    // Tâches en cours uniquement (estTerminee = 0 en SQLite) 
+    @Query("SELECT * FROM taches WHERE estTerminee = 0 ORDER BY priorite ASC, 
+dateCreation DESC") 
+    fun getTachesEnCours(): Flow<List<Tache>> 
+ 
+    // Tâches terminées uniquement 
+    @Query("SELECT * FROM taches WHERE estTerminee = 1 ORDER BY dateCreation DESC") 
+    fun getTachesTerminees(): Flow<List<Tache>> 
+ 
+    // Charger une tâche par son id (pour l'écran de modification) 
+    @Query("SELECT * FROM taches WHERE id = :id") 
+    suspend fun getById(id: Int): Tache? 
+ 
+    // Statistiques — COUNT est une fonction SQL 
+    @Query("SELECT COUNT(*) FROM taches") 
+    fun getNombreTotal(): Flow<Int> 
+ 
+    @Query("SELECT COUNT(*) FROM taches WHERE estTerminee = 1") 
+    fun getNombreTerminees(): Flow<Int> 
+ 
+    // ─── UPDATE ────────────────────────────────────────────────────────── 
+    // @Update compare par @PrimaryKey — met à jour la ligne dont l'id correspond 
+    @Update 
+    suspend fun modifier(tache: Tache) 
+ 
+    // ─── DELETE ────────────────────────────────────────────────────────── 
+    @Delete 
+    suspend fun supprimer(tache: Tache) 
+ 
+    // Supprimer toutes les tâches terminées d'un coup 
+    @Query("DELETE FROM taches WHERE estTerminee = 1") 
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+    suspend fun supprimerToutesTerminees() 
+} 
+
+ 
+
+3.2 Créer data/local/AppDatabase.kt 
+La @Database est la classe abstraite qui représente le fichier SQLite sur le disque. Elle doit être un Singleton 
+— une seule instance dans toute l'application. 
+
+ 
+
+package com.votregroupe.todolist.data.local 
+ 
+import android.content.Context 
+import androidx.room.* 
+import com.votregroupe.todolist.data.model.Tache 
+import com.votregroupe.todolist.data.model.Priorite 
+ 
+// TypeConverter : convertit Priorite (enum) ↔ String pour SQLite 
+class Converters { 
+    @TypeConverter 
+    fun fromPriorite(priorite: Priorite): String = priorite.name 
+ 
+    @TypeConverter 
+    fun toPriorite(value: String): Priorite = Priorite.valueOf(value) 
+} 
+ 
+@Database( 
+    entities = [Tache::class],      // toutes les @Entity du projet 
+    version = 1,                    // incrémenter si on modifie le schéma 
+    exportSchema = false            // désactiver pour simplifier (cours uniquement) 
+) 
+@TypeConverters(Converters::class)  // active la conversion Priorite ↔ String 
+abstract class AppDatabase : RoomDatabase() { 
+ 
+    abstract fun tacheDao(): TacheDao 
+ 
+    companion object { 
+        @Volatile  // garantit la visibilité entre threads 
+        private var INSTANCE: AppDatabase? = null 
+ 
+        fun getInstance(context: Context): AppDatabase { 
+            return INSTANCE ?: synchronized(this) { 
+                Room.databaseBuilder( 
+                    context.applicationContext, 
+                    AppDatabase::class.java, 
+                    "todolist_database"   // nom du fichier .db 
+                ) 
+                .fallbackToDestructiveMigration() // recrée si version++ 
+                .build() 
+                .also { INSTANCE = it } 
+            } 
+        } 
+    } 
+} 
+
+ 
+
+Room ne sait pas stocker un enum Kotlin directement dans SQLite. 
+TypeConverter 
+
+Le @TypeConverter dit à Room comment convertir : Priorite → String (pour écrire) 
+— pourquoi ? 
+
+et String → Priorite (pour lire). Sans ça, Room lève une erreur à la compilation. 
+
+  
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+PARTIE 4 — Repository et ViewModel 
+
+4.1 Créer data/repository/TacheRepository.kt 
+Le Repository est la seule classe autorisée à appeler le DAO. Il centralise toutes les sources de données et 
+isole le ViewModel des détails d'implémentation. 
+
+ 
+
+package com.votregroupe.todolist.data.repository 
+ 
+import com.votregroupe.todolist.data.local.TacheDao 
+import com.votregroupe.todolist.data.model.Tache 
+import kotlinx.coroutines.flow.Flow 
+ 
+class TacheRepository(private val dao: TacheDao) { 
+ 
+    // READ — expose directement les Flow du DAO 
+    val toutesTaches: Flow<List<Tache>>    = dao.getToutesTaches() 
+    val tachesEnCours: Flow<List<Tache>>   = dao.getTachesEnCours() 
+    val tachesTerminees: Flow<List<Tache>> = dao.getTachesTerminees() 
+    val nombreTotal: Flow<Int>             = dao.getNombreTotal() 
+    val nombreTerminees: Flow<Int>         = dao.getNombreTerminees() 
+ 
+    // CREATE 
+    suspend fun ajouter(tache: Tache)  = dao.inserer(tache) 
+ 
+    // READ un seul item 
+    suspend fun getById(id: Int): Tache? = dao.getById(id) 
+ 
+    // UPDATE 
+    suspend fun modifier(tache: Tache) = dao.modifier(tache) 
+ 
+    // TOGGLE terminée / en cours 
+    suspend fun toggleTerminee(tache: Tache) = dao.modifier( 
+        tache.copy(estTerminee = !tache.estTerminee) 
+    ) 
+ 
+    // DELETE 
+    suspend fun supprimer(tache: Tache)              = dao.supprimer(tache) 
+    suspend fun supprimerToutesTerminees()            = 
+dao.supprimerToutesTerminees() 
+} 
+
+ 
+
+4.2 Créer viewmodel/TacheViewModel.kt 
+
+package com.votregroupe.todolist.viewmodel 
+ 
+import androidx.lifecycle.* 
+import com.votregroupe.todolist.data.model.Tache 
+import com.votregroupe.todolist.data.repository.TacheRepository 
+import kotlinx.coroutines.flow.* 
+import kotlinx.coroutines.launch 
+ 
+class TacheViewModel(private val repository: TacheRepository) : ViewModel() { 
+ 
+    // StateFlow pour chaque liste — initialValue obligatoire 
+    val toutesTaches: StateFlow<List<Tache>> = repository.toutesTaches 
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()) 
+ 
+    val tachesEnCours: StateFlow<List<Tache>> = repository.tachesEnCours 
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()) 
+ 
+    val tachesTerminees: StateFlow<List<Tache>> = repository.tachesTerminees 
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()) 
+ 
+    val nombreTotal: StateFlow<Int> = repository.nombreTotal 
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0) 
+ 
+    val nombreTerminees: StateFlow<Int> = repository.nombreTerminees 
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0) 
+ 
+    // CREATE 
+    fun ajouter(tache: Tache) { viewModelScope.launch { repository.ajouter(tache) } } 
+ 
+    // READ — utilisé par EcranModification pour pré-remplir les champs 
+    suspend fun getById(id: Int): Tache? = repository.getById(id) 
+ 
+    // UPDATE 
+    fun modifier(tache: Tache)    { viewModelScope.launch { 
+repository.modifier(tache) } } 
+    fun toggleTerminee(tache: Tache) { viewModelScope.launch { 
+repository.toggleTerminee(tache) } } 
+ 
+    // DELETE 
+    fun supprimer(tache: Tache)   { viewModelScope.launch { 
+repository.supprimer(tache) } } 
+    fun supprimerToutesTerminees(){ viewModelScope.launch { 
+repository.supprimerToutesTerminees() } } 
+} 
+
+ 
+
+4.3 Créer viewmodel/TacheViewModelFactory.kt 
+
+package com.votregroupe.todolist.viewmodel 
+ 
+import androidx.lifecycle.ViewModel 
+import androidx.lifecycle.ViewModelProvider 
+import com.votregroupe.todolist.data.repository.TacheRepository 
+ 
+class TacheViewModelFactory(private val repository: TacheRepository) 
+    : ViewModelProvider.Factory { 
+ 
+    override fun <T : ViewModel> create(modelClass: Class<T>): T { 
+        @Suppress("UNCHECKED_CAST") 
+        return TacheViewModel(repository) as T 
+    } 
+} 
+
+  
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+PARTIE 5 — TP1 : CREATE — Ajouter une tâche (45 min) 
+
+Créer un formulaire Compose permettant d'ajouter une nouvelle tâche avec 
+Objectif titre (obligatoire), description (optionnelle) et priorité (Haute/Normale/Basse). 
+
+Insérer la tâche dans Room via le ViewModel. 
+
+ 
+
+5.1 Créer ui/screens/EcranAjout.kt 
+
+package com.votregroupe.todolist.ui.screens 
+ 
+import androidx.compose.foundation.layout.* 
+import androidx.compose.material3.* 
+import androidx.compose.runtime.* 
+import androidx.compose.ui.Modifier 
+import androidx.compose.ui.unit.dp 
+import com.votregroupe.todolist.data.model.* 
+import com.votregroupe.todolist.viewmodel.TacheViewModel 
+ 
+@OptIn(ExperimentalMaterial3Api::class) 
+@Composable 
+fun EcranAjout( 
+    viewModel: TacheViewModel, 
+    onNavigateBack: () -> Unit 
+) { 
+    // État local du formulaire 
+    var titre       by remember { mutableStateOf("") } 
+    var description by remember { mutableStateOf("") } 
+    var priorite    by remember { mutableStateOf(Priorite.NORMALE) } 
+    var menuEtendu  by remember { mutableStateOf(false) } 
+ 
+    // Le bouton Enregistrer n'est actif que si le titre n'est pas vide 
+    val formulaireValide = titre.isNotBlank() 
+ 
+    Scaffold( 
+        topBar = { 
+            TopAppBar( 
+                title = { Text("Nouvelle tâche") }, 
+                navigationIcon = { 
+                    IconButton(onClick = onNavigateBack) { 
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Retour") 
+                    } 
+                } 
+            ) 
+        } 
+    ) { padding -> 
+        Column( 
+            modifier = Modifier 
+                .fillMaxSize() 
+                .padding(padding) 
+                .padding(horizontal = 16.dp), 
+            verticalArrangement = Arrangement.spacedBy(12.dp) 
+        ) { 
+            Spacer(Modifier.height(8.dp)) 
+ 
+            // Champ titre — obligatoire 
+            OutlinedTextField( 
+                value = titre, 
+                onValueChange = { titre = it }, 
+                label = { Text("Titre *") }, 
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+                isError = titre.isBlank(),   // bordure rouge si vide 
+                supportingText = { 
+                    if (titre.isBlank()) Text("Le titre est obligatoire") 
+                }, 
+                modifier = Modifier.fillMaxWidth(), 
+                singleLine = true 
+            ) 
+ 
+            // Champ description — optionnel 
+            OutlinedTextField( 
+                value = description, 
+                onValueChange = { description = it }, 
+                label = { Text("Description (optionnelle)") }, 
+                modifier = Modifier.fillMaxWidth().height(120.dp), 
+                maxLines = 4 
+            ) 
+ 
+            // Sélecteur de priorité — ExposedDropdownMenu 
+            ExposedDropdownMenuBox( 
+                expanded = menuEtendu, 
+                onExpandedChange = { menuEtendu = it } 
+            ) { 
+                OutlinedTextField( 
+                    value = priorite.name, 
+                    onValueChange = {}, 
+                    readOnly = true, 
+                    label = { Text("Priorité") }, 
+                    trailingIcon = { 
+ExposedDropdownMenuDefaults.TrailingIcon(menuEtendu) }, 
+                    modifier = Modifier.menuAnchor().fillMaxWidth() 
+                ) 
+                ExposedDropdownMenu( 
+                    expanded = menuEtendu, 
+                    onDismissRequest = { menuEtendu = false } 
+                ) { 
+                    Priorite.entries.forEach { p -> 
+                        DropdownMenuItem( 
+                            text = { Text(p.name) }, 
+                            onClick = { priorite = p; menuEtendu = false } 
+                        ) 
+                    } 
+                } 
+            } 
+ 
+            Spacer(Modifier.weight(1f)) 
+ 
+            // Bouton d'enregistrement 
+            Button( 
+                onClick = { 
+                    viewModel.ajouter(Tache( 
+                        titre       = titre.trim(), 
+                        description = description.trim().ifBlank { null }, 
+                        priorite    = priorite 
+                    )) 
+                    onNavigateBack() 
+                }, 
+                enabled  = formulaireValide, 
+                modifier = Modifier.fillMaxWidth() 
+            ) { 
+                Text("Enregistrer") 
+            } 
+            Spacer(Modifier.height(16.dp)) 
+        } 
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+    } 
+} 
+
+ 
+
+5.2 Questions de compréhension TP1 
+6. Pourquoi id = 0 dans le constructeur Tache() lors de l'ajout ? 
+7. Que fait ifBlank { null } sur la description ? Dans quel cas la description sera-t-elle null ? 
+8. Pourquoi le bouton Enregistrer est-il grisé si le titre est vide ? 
+9. Dans quel thread s'exécute dao.inserer() ? Pourquoi ce thread est-il obligatoire ? 
+
+ 
+
+Démontrer à l'enseignant : formulaire affiché, bouton grisé si titre vide, 
+Livrable TP1 
+
+tâche visible dans Logcat après insertion (tag Room). 
+
+  
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+PARTIE 6 — TP2 : READ — Afficher la liste (45 min) 
+
+Afficher la liste des tâches depuis Room avec LazyColumn. 
+Objectif Chaque carte affiche le titre, la description, la priorité et une case à cocher. 
+
+La liste se met à jour automatiquement grâce au Flow<List<Tache>>. 
+
+ 
+
+6.1 Créer ui/components/CarteTache.kt 
+
+package com.votregroupe.todolist.ui.components 
+ 
+import androidx.compose.foundation.layout.* 
+import androidx.compose.material3.* 
+import androidx.compose.runtime.* 
+import androidx.compose.ui.Alignment 
+import androidx.compose.ui.Modifier 
+import androidx.compose.ui.graphics.Color 
+import androidx.compose.ui.text.style.TextDecoration 
+import androidx.compose.ui.unit.dp 
+import com.votregroupe.todolist.data.model.* 
+ 
+@Composable 
+fun CarteTache( 
+    tache: Tache, 
+    onToggleTerminee: () -> Unit, 
+    onModifier: () -> Unit, 
+    onSupprimer: () -> Unit 
+) { 
+    // Couleur selon la priorité 
+    val couleurPriorite = when (tache.priorite) { 
+        Priorite.HAUTE   -> Color(0xFFB71C1C) 
+        Priorite.NORMALE -> Color(0xFF1565C0) 
+        Priorite.BASSE   -> Color(0xFF2E7D32) 
+    } 
+ 
+    Card( 
+        modifier = Modifier.fillMaxWidth(), 
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp) 
+    ) { 
+        Row( 
+            modifier = Modifier.padding(12.dp), 
+            verticalAlignment = Alignment.CenterVertically 
+        ) { 
+            // Case à cocher pour marquer terminée 
+            Checkbox( 
+                checked = tache.estTerminee, 
+                onCheckedChange = { onToggleTerminee() } 
+            ) 
+ 
+            Spacer(Modifier.width(8.dp)) 
+ 
+            Column(modifier = Modifier.weight(1f)) { 
+                // Titre barré si terminée 
+                Text( 
+                    text = tache.titre, 
+                    style = MaterialTheme.typography.titleMedium, 
+                    textDecoration = if (tache.estTerminee) 
+                        TextDecoration.LineThrough else null 
+                ) 
+                // Badge priorité 
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+                Surface( 
+                    color = couleurPriorite.copy(alpha = 0.12f), 
+                    shape = MaterialTheme.shapes.small 
+                ) { 
+                    Text( 
+                        text = tache.priorite.name, 
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 
+2.dp), 
+                        style = MaterialTheme.typography.labelSmall, 
+                        color = couleurPriorite 
+                    ) 
+                } 
+                // Description si présente 
+                tache.description?.let { 
+                    Text( 
+                        text = it, 
+                        style = MaterialTheme.typography.bodySmall, 
+                        color = MaterialTheme.colorScheme.onSurfaceVariant 
+                    ) 
+                } 
+            } 
+ 
+            // Boutons action 
+            IconButton(onClick = onModifier) { 
+                Icon(Icons.Default.Edit, contentDescription = "Modifier") 
+            } 
+            IconButton(onClick = onSupprimer) { 
+                Icon(Icons.Default.Delete, contentDescription = "Supprimer", 
+                    tint = MaterialTheme.colorScheme.error) 
+            } 
+        } 
+    } 
+} 
+
+ 
+
+6.2 Créer ui/screens/EcranListe.kt 
+
+@Composable 
+fun EcranListe( 
+    viewModel: TacheViewModel, 
+    onNavigateToAjout: () -> Unit, 
+    onNavigateToModification: (Int) -> Unit 
+) { 
+    // Filtre sélectionné : 0 = Toutes, 1 = En cours, 2 = Terminées 
+    var filtreActif by remember { mutableStateOf(0) } 
+ 
+    val toutesTaches    by viewModel.toutesTaches.collectAsState() 
+    val tachesEnCours   by viewModel.tachesEnCours.collectAsState() 
+    val tachesTerminees by viewModel.tachesTerminees.collectAsState() 
+ 
+    val listeFiltree = when (filtreActif) { 
+        1    -> tachesEnCours 
+        2    -> tachesTerminees 
+        else -> toutesTaches 
+    } 
+ 
+    Scaffold( 
+        topBar = { TopAppBar(title = { Text("Mes tâches") }) }, 
+        floatingActionButton = { 
+            FloatingActionButton(onClick = onNavigateToAjout) { 
+                Icon(Icons.Default.Add, contentDescription = "Ajouter") 
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+            } 
+        } 
+    ) { padding -> 
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) { 
+ 
+            // Filtres — TabRow 
+            TabRow(selectedTabIndex = filtreActif) { 
+                listOf("Toutes", "En cours", "Terminées").forEachIndexed { index, 
+titre -> 
+                    Tab( 
+                        selected = filtreActif == index, 
+                        onClick  = { filtreActif = index }, 
+                        text     = { Text(titre) } 
+                    ) 
+                } 
+            } 
+ 
+            if (listeFiltree.isEmpty()) { 
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { 
+                    Text( 
+                        text = "Aucune tâche. Appuyer sur + pour commencer.", 
+                        color = MaterialTheme.colorScheme.onSurfaceVariant 
+                    ) 
+                } 
+            } else { 
+                LazyColumn( 
+                    modifier = Modifier.fillMaxSize(), 
+                    contentPadding = PaddingValues(16.dp), 
+                    verticalArrangement = Arrangement.spacedBy(8.dp) 
+                ) { 
+                    items(listeFiltree, key = { it.id }) { tache -> 
+                        CarteTache( 
+                            tache = tache, 
+                            onToggleTerminee = { viewModel.toggleTerminee(tache) }, 
+                            onModifier = { onNavigateToModification(tache.id) }, 
+                            onSupprimer = { /* géré dans TP4 */ } 
+                        ) 
+                    } 
+                } 
+            } 
+        } 
+    } 
+} 
+
+ 
+
+6.3 Questions de compréhension TP2 
+10. Expliquer pourquoi la liste se met à jour automatiquement quand on ajoute une tâche. 
+11. Quel est l'avantage de key = { it.id } dans items() ? Que se passe-t-il sans cette clé ? 
+12. Pourquoi afficher un message 'Aucune tâche' plutôt qu'une LazyColumn vide ? 
+13. collectAsState() convertit quoi en quoi ? Expliquer avec vos propres mots. 
+
+ 
+
+Démontrer : ajout d'une tâche → retour liste → tâche visible immédiatement. 
+Livrable TP2 
+
+Tester les 3 onglets de filtre. Tester avec 10+ tâches (scroll fluide). 
+
+  
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+PARTIE 7 — TP3 : UPDATE — Modifier une tâche (45 min) 
+
+Naviguer vers un écran de modification en passant l'id de la tâche. 
+Objectif Charger la tâche existante et pré-remplir les champs. 
+
+Sauvegarder via tache.copy() pour conserver l'id original. 
+
+ 
+
+7.1 Créer ui/screens/EcranModification.kt 
+
+@Composable 
+fun EcranModification( 
+    tacheId: Int, 
+    viewModel: TacheViewModel, 
+    onNavigateBack: () -> Unit 
+) { 
+    // Tâche chargée depuis Room au démarrage de l'écran 
+    var tacheInitiale by remember { mutableStateOf<Tache?>(null) } 
+ 
+    // LaunchedEffect s'exécute une seule fois quand tacheId est connu 
+    LaunchedEffect(tacheId) { 
+        tacheInitiale = viewModel.getById(tacheId) 
+    } 
+ 
+    tacheInitiale?.let { tache -> 
+        // Pré-remplir les champs avec les valeurs existantes 
+        var titre       by remember { mutableStateOf(tache.titre) } 
+        var description by remember { mutableStateOf(tache.description ?: "") } 
+        var priorite    by remember { mutableStateOf(tache.priorite) } 
+        var menuEtendu  by remember { mutableStateOf(false) } 
+ 
+        Scaffold( 
+            topBar = { TopAppBar(title = { Text("Modifier la tâche") }) } 
+        ) { padding -> 
+            Column( 
+                modifier = Modifier.fillMaxSize().padding(padding) 
+                    .padding(horizontal = 16.dp), 
+                verticalArrangement = Arrangement.spacedBy(12.dp) 
+            ) { 
+                Spacer(Modifier.height(8.dp)) 
+ 
+                OutlinedTextField( 
+                    value = titre, onValueChange = { titre = it }, 
+                    label = { Text("Titre *") }, 
+                    isError = titre.isBlank(), 
+                    modifier = Modifier.fillMaxWidth(), singleLine = true 
+                ) 
+ 
+                OutlinedTextField( 
+                    value = description, onValueChange = { description = it }, 
+                    label = { Text("Description") }, 
+                    modifier = Modifier.fillMaxWidth().height(120.dp), maxLines = 4 
+                ) 
+ 
+                // (même ExposedDropdownMenuBox que EcranAjout — copier-coller OK 
+ici) 
+                // ... 
+ 
+                Spacer(Modifier.weight(1f)) 
+ 
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+                Button( 
+                    onClick = { 
+                        // copy() conserve l'id → Room met à jour la BONNE ligne 
+                        viewModel.modifier( 
+                            tache.copy( 
+                                titre       = titre.trim(), 
+                                description = description.trim().ifBlank { null }, 
+                                priorite    = priorite 
+                            ) 
+                        ) 
+                        onNavigateBack() 
+                    }, 
+                    enabled  = titre.isNotBlank(), 
+                    modifier = Modifier.fillMaxWidth() 
+                ) { Text("Enregistrer les modifications") } 
+                Spacer(Modifier.height(16.dp)) 
+            } 
+        } 
+    } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { 
+        CircularProgressIndicator()  // affiché pendant le chargement Room 
+    } 
+} 
+
+ 
+
+7.2 Questions de compréhension TP3 
+14. Pourquoi utiliser tache.copy() et pas un nouvel objet Tache() pour @Update ? 
+15. Que se passerait-il si vous passiez un objet avec id = 0 à viewModel.modifier() ? 
+16. À quoi sert LaunchedEffect(tacheId) ? Pourquoi la clé est tacheId et non Unit ? 
+17. Que fait le ?: Box(...) { CircularProgressIndicator() } à la fin du composable ? 
+
+ 
+
+Démontrer : clic Modifier → champs pré-remplis correctement → modification 
+Livrable TP3 enregistrée 
+
+→ liste mise à jour immédiatement. Vérifier que l'id n'a pas changé. 
+
+  
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+PARTIE 8 — TP4 : DELETE — Supprimer une tâche (45 min) 
+
+Implémenter la suppression d'une tâche avec AlertDialog de confirmation. 
+Objectif 
+
+Ajouter également un bouton 'Tout effacer' pour les tâches terminées. 
+
+ 
+
+8.1 Créer ui/components/BoiteDialogueSuppression.kt 
+
+@Composable 
+fun BoiteDialogueSuppression( 
+    tache: Tache, 
+    onConfirmer: () -> Unit, 
+    onAnnuler: () -> Unit 
+) { 
+    AlertDialog( 
+        onDismissRequest = onAnnuler, 
+        title = { Text("Supprimer la tâche ?") }, 
+        text  = { 
+            Text("\"${tache.titre}\" sera supprimée définitivement.") 
+        }, 
+        confirmButton = { 
+            TextButton( 
+                onClick = onConfirmer, 
+                colors  = ButtonDefaults.textButtonColors( 
+                    contentColor = MaterialTheme.colorScheme.error 
+                ) 
+            ) { Text("Supprimer") } 
+        }, 
+        dismissButton = { 
+            TextButton(onClick = onAnnuler) { Text("Annuler") } 
+        } 
+    ) 
+} 
+
+ 
+
+8.2 Intégrer la suppression dans CarteTache.kt 
+Modifier CarteTache pour gérer l'état du dialogue et déclencher la suppression : 
+
+ 
+
+// Dans CarteTache.kt — ajouter au début du composable : 
+var afficherDialogue by remember { mutableStateOf(false) } 
+ 
+// Modifier le IconButton Delete : 
+IconButton(onClick = { afficherDialogue = true }) { 
+    Icon(Icons.Default.Delete, contentDescription = "Supprimer", 
+        tint = MaterialTheme.colorScheme.error) 
+} 
+ 
+// Ajouter après le Row : 
+if (afficherDialogue) { 
+    BoiteDialogueSuppression( 
+        tache      = tache, 
+        onConfirmer = { 
+            onSupprimer()           // appelle viewModel.supprimer(tache) 
+            afficherDialogue = false 
+        }, 
+        onAnnuler = { afficherDialogue = false } 
+    ) 
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+} 
+
+ 
+
+8.3 Bouton 'Tout effacer les terminées' 
+Ajouter dans la TopAppBar de EcranListe une action pour supprimer toutes les tâches terminées : 
+
+ 
+
+// Dans EcranListe, dans TopAppBar, ajouter le paramètre actions : 
+TopAppBar( 
+    title = { Text("Mes tâches") }, 
+    actions = { 
+        var afficherConfirmGlobal by remember { mutableStateOf(false) } 
+ 
+        IconButton(onClick = { afficherConfirmGlobal = true }) { 
+            Icon(Icons.Default.DeleteSweep, contentDescription = "Vider terminées") 
+        } 
+ 
+        if (afficherConfirmGlobal) { 
+            AlertDialog( 
+                onDismissRequest = { afficherConfirmGlobal = false }, 
+                title = { Text("Supprimer toutes les tâches terminées ?") }, 
+                text  = { Text("Cette action est irréversible.") }, 
+                confirmButton = { 
+                    TextButton( 
+                        onClick = { 
+                            viewModel.supprimerToutesTerminees() 
+                            afficherConfirmGlobal = false 
+                        }, 
+                        colors = ButtonDefaults.textButtonColors( 
+                            contentColor = MaterialTheme.colorScheme.error 
+                        ) 
+                    ) { Text("Supprimer tout") } 
+                }, 
+                dismissButton = { 
+                    TextButton(onClick = { afficherConfirmGlobal = false }) { 
+Text("Annuler") } 
+                } 
+            ) 
+        } 
+    } 
+) 
+
+ 
+
+8.4 Questions de compréhension TP4 
+18. Pourquoi faut-il un AlertDialog avant de supprimer ? Quelles situations évite-t-on ? 
+19. Que se passe-t-il dans la LazyColumn si on supprime une tâche ? Pourquoi c'est automatique ? 
+20. afficherDialogue = false doit être remis dans QUEL(S) bouton(s) du AlertDialog ? Pourquoi les deux ? 
+
+ 
+
+Démontrer : clic Delete → AlertDialog → Annuler (rien ne change) → Confirmer (tâche 
+disparaît). 
+
+Livrable TP4 
+Démontrer aussi : marquer 3 tâches terminées → 'Vider terminées' → toutes 
+supprimées. 
+
+  
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+PARTIE 9 — TP5 : Filtre avancé & Écran de statistiques (45 min) 
+
+Créer un écran de statistiques accessible depuis la navigation. 
+Objectif 
+
+Afficher : total, terminées, en cours, taux de complétion avec ProgressBar. 
+
+ 
+
+9.1 Créer ui/screens/EcranStats.kt 
+
+@Composable 
+fun EcranStats( 
+    viewModel: TacheViewModel, 
+    onNavigateBack: () -> Unit 
+) { 
+    val total     by viewModel.nombreTotal.collectAsState() 
+    val terminees by viewModel.nombreTerminees.collectAsState() 
+    val enCours    = total - terminees 
+    val tauxFloat  = if (total > 0) terminees.toFloat() / total else 0f 
+    val tauxPct    = (tauxFloat * 100).toInt() 
+ 
+    Scaffold( 
+        topBar = { 
+            TopAppBar( 
+                title = { Text("Statistiques") }, 
+                navigationIcon = { 
+                    IconButton(onClick = onNavigateBack) { 
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Retour") 
+                    } 
+                } 
+            ) 
+        } 
+    ) { padding -> 
+        Column( 
+            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp), 
+            verticalArrangement = Arrangement.spacedBy(16.dp) 
+        ) { 
+            // Carte statistique réutilisable 
+            CarteStatistique(label = "Tâches totales",   valeur = total) 
+            CarteStatistique(label = "En cours",          valeur = enCours) 
+            CarteStatistique(label = "Terminées",         valeur = terminees) 
+ 
+            // Barre de progression 
+            Card(modifier = Modifier.fillMaxWidth()) { 
+                Column(modifier = Modifier.padding(16.dp)) { 
+                    Text("Taux de complétion : $tauxPct%", 
+                        style = MaterialTheme.typography.titleMedium) 
+                    Spacer(Modifier.height(8.dp)) 
+                    LinearProgressIndicator( 
+                        progress = { tauxFloat }, 
+                        modifier = Modifier.fillMaxWidth() 
+                    ) 
+                } 
+            } 
+        } 
+    } 
+} 
+ 
+@Composable 
+fun CarteStatistique(label: String, valeur: Int) { 
+    Card(modifier = Modifier.fillMaxWidth()) { 
+        Row( 
+            modifier = Modifier.padding(16.dp).fillMaxWidth(), 
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+            horizontalArrangement = Arrangement.SpaceBetween, 
+            verticalAlignment = Alignment.CenterVertically 
+        ) { 
+            Text(label, style = MaterialTheme.typography.bodyLarge) 
+            Text( 
+                text = valeur.toString(), 
+                style = MaterialTheme.typography.headlineMedium, 
+                color = MaterialTheme.colorScheme.primary 
+            ) 
+        } 
+    } 
+} 
+
+ 
+
+9.2 Questions de compréhension TP5 
+21. Pourquoi ajouter la garde if (total > 0) avant de calculer le taux ? Que se passe-t-il sans elle ? 
+22. collectAsState() est appelé plusieurs fois dans ce composable. Quand l'écran se recompose-t-il ? 
+23. Proposer une amélioration : comment afficher la priorité la plus fréquente dans les statistiques ? 
+
+  
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+PARTIE 10 — Assemblage final & Navigation 
+
+10.1 MainActivity.kt — NavHost complet 
+
+class MainActivity : ComponentActivity() { 
+    override fun onCreate(savedInstanceState: Bundle?) { 
+        super.onCreate(savedInstanceState) 
+        setContent { 
+            TodoListAppTheme { 
+                // Initialisation de la chaîne Room → Repository → ViewModel 
+                val database   = AppDatabase.getInstance(applicationContext) 
+                val repository = TacheRepository(database.tacheDao()) 
+                val viewModel: TacheViewModel = viewModel( 
+                    factory = TacheViewModelFactory(repository) 
+                ) 
+                AppNavigation(viewModel) 
+            } 
+        } 
+    } 
+} 
+ 
+// ─── Routes de navigation ─────────────────────────────────────────────── 
+sealed class Ecran(val route: String) { 
+    object Liste        : Ecran("liste") 
+    object Ajout        : Ecran("ajout") 
+    object Stats        : Ecran("stats") 
+    object Modification : Ecran("modification/{id}") { 
+        fun route(id: Int) = "modification/$id" 
+    } 
+} 
+ 
+@Composable 
+fun AppNavigation(viewModel: TacheViewModel) { 
+    val navController = rememberNavController() 
+ 
+    NavHost(navController, startDestination = Ecran.Liste.route) { 
+ 
+        composable(Ecran.Liste.route) { 
+            EcranListe( 
+                viewModel             = viewModel, 
+                onNavigateToAjout     = { navController.navigate(Ecran.Ajout.route) 
+}, 
+                onNavigateToModification = { id -> 
+                    navController.navigate(Ecran.Modification.route(id)) 
+                } 
+            ) 
+        } 
+ 
+        composable(Ecran.Ajout.route) { 
+            EcranAjout( 
+                viewModel      = viewModel, 
+                onNavigateBack = { navController.popBackStack() } 
+            ) 
+        } 
+ 
+        composable( 
+            route     = Ecran.Modification.route, 
+            arguments = listOf(navArgument("id") { type = NavType.IntType }) 
+        ) { backStack -> 
+            val id = backStack.arguments?.getInt("id") ?: return@composable 
+            EcranModification( 
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+                tacheId        = id, 
+                viewModel      = viewModel, 
+                onNavigateBack = { navController.popBackStack() } 
+            ) 
+        } 
+ 
+        composable(Ecran.Stats.route) { 
+            EcranStats( 
+                viewModel      = viewModel, 
+                onNavigateBack = { navController.popBackStack() } 
+            ) 
+        } 
+    } 
+} 
+
+ 
+
+10.2 Ajouter l'accès aux Stats depuis EcranListe 
+Dans la TopAppBar de EcranListe, ajouter un paramètre onNavigateToStats et un IconButton : 
+
+ 
+
+// Ajouter le paramètre : 
+fun EcranListe( 
+    ..., 
+    onNavigateToStats: () -> Unit 
+) { 
+ 
+// Dans la TopAppBar : 
+actions = { 
+    IconButton(onClick = onNavigateToStats) { 
+        Icon(Icons.Default.BarChart, contentDescription = "Statistiques") 
+    } 
+    // IconButton DeleteSweep existant... 
+} 
+ 
+// Dans NavHost, passer le lambda : 
+EcranListe( 
+    ..., 
+    onNavigateToStats = { navController.navigate(Ecran.Stats.route) } 
+) 
+
+ 
+
+10.3 Checklist de validation finale 
+
+Opération Test à réaliser Résultat attendu 
+
+CREATE Titre vide → clic Enregistrer Bouton grisé — impossible d'enregistrer 
+
+CREATE Remplir titre + priorité → Enregistrer Tâche apparaît en haut de la liste 
+
+READ Fermer et rouvrir l'app Liste identique (persistance confirmée) 
+
+READ 20+ tâches ajoutées Scroll fluide, aucun lag observable 
+
+READ Onglet 'En cours' Uniquement les tâches non terminées 
+
+READ Onglet 'Terminées' Uniquement les tâches terminées 
+
+UPDATE Clic Modifier → vérifier pré-remplissage Tous les champs contiennent les valeurs 
+actuelles 
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+UPDATE Modifier titre + Enregistrer Nouveau titre visible immédiatement dans 
+la liste 
+
+DELETE Clic Delete → Annuler Tâche toujours présente 
+
+DELETE Clic Delete → Confirmer Tâche retirée instantanément de la liste 
+
+TOGGLE Cocher une tâche Titre barré, onglet 'Terminées' la montre 
+
+STATS Ouvrir les statistiques Nombres cohérents avec la liste 
+
+GLOBAL Rotation de l'écran Aucun crash, données conservées 
+
+  
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+ANNEXE A — Erreurs fréquentes et solutions 
+
+Erreur / Message Cause probable Solution 
+
+Cannot access database on Appel DAO direct dans un Toujours via viewModelScope.launch { } 
+the main thread Composable ou sans coroutine ou suspend fun dans une coroutine 
+
+Flow ne se met pas à jour getAll() retourne List<T> au lieu de Vérifier le type de retour du DAO : fun 
+après insertion Flow<List<T>> getAll(): Flow<List<Tache>> 
+
+@Update ne modifie rien L'objet passé a id=0 ou un id Utiliser tache.copy(champ = nouvelle 
+— 0 rows affected inconnu valeur) — jamais un new Tache() 
+
+Crash 'Room cannot verify Schéma Room modifié sans version=2 dans @Database + 
+schema' après modif incrémenter version fallbackToDestructiveMigration() 
+
+TypeConverter error — @TypeConverters(Converters::class) Ajouter l'annotation @TypeConverters 
+cannot figure out how to manquant sur @Database sur AppDatabase 
+save Priorite 
+
+AlertDialog ne se ferme pas afficherDialogue = false manquant Vérifier les deux boutons (confirmButton 
+au clic dans un des boutons ET dismissButton) 
+
+LaunchedEffect ne charge LaunchedEffect(Unit) utilisé au lieu La clé doit être (tacheId) pour se 
+pas la tâche de LaunchedEffect(tacheId) déclencher quand l'id arrive 
+
+initialValue manquant — stateIn() sans initialValue Ajouter initialValue = emptyList() dans 
+ListeStateFlow vide au chaque stateIn() 
+démarrage 
+
+KSP build error — version La version ksp ne correspond pas à Vérifier Project Structure → Kotlin et 
+mismatch la version Kotlin adapter le préfixe ksp 
+
+  
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+ANNEXE B — Checklist de livraison (à cocher et remettre) 
+
+TP Tâche réalisée Étudiant 1 Étudiant 2 Validé 
+
+Conf. Projet Android Studio créé et synchronisé   ☐ 
+
+Conf. Dépendances Room + Navigation dans   ☐ 
+gradle 
+
+Modèle @Entity Tache.kt avec tous les champs   ☐ 
+
+Modèle @Dao TacheDao.kt — 10 méthodes CRUD   ☐ 
+
+Modèle @Database AppDatabase.kt +   ☐ 
+TypeConverter 
+
+Modèle TacheRepository.kt + ViewModel + Factory   ☐ 
+
+TP1 EcranAjout avec validation titre non vide   ☐ 
+
+TP1 Priorité sélectionnable (dropdown)   ☐ 
+
+TP2 EcranListe avec LazyColumn + 3 onglets   ☐ 
+filtre 
+
+TP2 CarteTache avec badge priorité coloré   ☐ 
+
+TP3 EcranModification avec pré-remplissage   ☐ 
+
+TP3 tache.copy() utilisé — id conservé   ☐ 
+
+TP4 AlertDialog de confirmation de suppression   ☐ 
+
+TP4 Bouton 'Vider terminées' fonctionnel   ☐ 
+
+TP5 EcranStats — total, en cours, terminées   ☐ 
+
+TP5 LinearProgressIndicator taux complétion   ☐ 
+
+Final Navigation complète — 4 écrans reliés   ☐ 
+
+Final Persistance vérifiée (fermer/rouvrir app)   ☐ 
+
+Final APK debug générée (Build → Build APK)   ☐ 
+
+Final Code poussé sur GitHub avec commits   ☐ 
+propres 
+
+ 
+Signature de l'enseignant : ________________________________   Date : ________________ 
+
+  
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme 
+
+
+
+Guide TP — Application TodoList  ·  Jetpack Compose + Room Database L2 Informatique 
+
+ANNEXE C — Grille d'évaluation du projet 
+
+Critères techniques — 60 points 
+
+Critère Barème Indicateurs d'évaluation 
+
+Architecture MVVM 15 pts Séparation claire Model/VM/View, DAO jamais 
+appelé depuis un Composable 
+
+CRUD complet 20 pts Les 4 opérations fonctionnelles, validation 
+formulaires, persistance 
+
+Filtre & Statistiques 10 pts 3 onglets de filtre, EcranStats avec ProgressBar 
+
+Code Kotlin & Compose 10 pts Data class, null-safety, état Compose, pas de code 
+dupliqué inutile 
+
+Git & Organisation 5 pts Commits descriptifs, README, structure de dossiers 
+respectée 
+
+ 
+
+ 
+
+Malus & bonus 
+
+Situation Impact 
+
+APK ou rapport remis en retard −5 pts / jour de retard 
+
+Code copié sans attribution ni compréhension −20 pts + signalement 
+
+Tests unitaires (JUnit + Turbine) +5 pts bonus 
+
+Thème sombre / clair dynamique (DynamicColor Material +3 pts bonus 
+3) 
+
+Animation de suppression (SwipeToDismiss) +3 pts bonus 
+
+ 
+
+L2 Informatique — TP TodoList 2025–2026 Guide complet — binôme
